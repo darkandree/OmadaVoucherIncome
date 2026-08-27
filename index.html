@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voucher Income Dashboard — Omada</title>
+<style>
+  :root{
+    --bg:#0f1720;
+    --panel:#16212c;
+    --panel-2:#1c2a37;
+    --border:#2a3b49;
+    --text:#e7edf3;
+    --muted:#93a4b3;
+    --accent:#2fbf71;
+    --accent-2:#3d8bfd;
+    --danger:#ef5350;
+    --warn:#f5a623;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding:24px;
+    line-height:1.5;
+  }
+  h1{font-size:1.5rem;margin:0 0 4px;}
+  h2{font-size:1.05rem;margin:0 0 12px;color:var(--text);}
+  .subtitle{color:var(--muted);margin:0 0 24px;font-size:.92rem;}
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start;}
+  @media (max-width: 900px){ .grid{grid-template-columns:1fr;} }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:18px 20px;
+    margin-bottom:18px;
+  }
+  label{display:block;font-size:.78rem;color:var(--muted);margin:12px 0 4px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;}
+  label:first-child{margin-top:0;}
+  input, select{
+    width:100%;
+    padding:9px 10px;
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    color:var(--text);
+    font-size:.92rem;
+  }
+  input:focus, select:focus{outline:2px solid var(--accent-2);outline-offset:1px;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  button{
+    cursor:pointer;
+    border:none;
+    border-radius:8px;
+    padding:10px 16px;
+    font-size:.9rem;
+    font-weight:600;
+    transition:opacity .15s;
+  }
+  button:hover{opacity:.88;}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-primary{background:var(--accent-2);color:#fff;}
+  .btn-success{background:var(--accent);color:#06251a;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text);}
+  .btn-row{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .status{
+    margin-top:14px;
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:.85rem;
+    display:none;
+  }
+  .status.show{display:block;}
+  .status.ok{background:rgba(47,191,113,.12);color:#6ee7a3;border:1px solid rgba(47,191,113,.3);}
+  .status.err{background:rgba(239,83,80,.12);color:#ff8a87;border:1px solid rgba(239,83,80,.35);}
+  .status.info{background:rgba(61,139,253,.12);color:#8fbcff;border:1px solid rgba(61,139,253,.3);}
+  .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;}
+  .stat{
+    background:var(--panel-2);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px 16px;
+  }
+  .stat .label{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px;}
+  .stat .value{font-size:1.5rem;font-weight:700;}
+  .stat .value.accent{color:var(--accent);}
+  table{width:100%;border-collapse:collapse;font-size:.86rem;margin-top:6px;}
+  th, td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--border);}
+  th{color:var(--muted);font-weight:600;font-size:.74rem;text-transform:uppercase;letter-spacing:.02em;position:sticky;top:0;background:var(--panel);}
+  tbody tr:hover{background:rgba(255,255,255,.03);}
+  .table-wrap{max-height:480px;overflow:auto;border:1px solid var(--border);border-radius:10px;}
+  details{margin-top:16px;}
+  summary{cursor:pointer;color:var(--muted);font-size:.85rem;}
+  pre{
+    background:#0b1319;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:12px;
+    font-size:.75rem;
+    max-height:340px;
+    overflow:auto;
+    white-space:pre-wrap;
+    word-break:break-word;
+  }
+  .hint{font-size:.78rem;color:var(--muted);margin-top:8px;}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:700;}
+  .badge.on{background:rgba(47,191,113,.15);color:#6ee7a3;}
+  .badge.off{background:rgba(239,83,80,.15);color:#ff8a87;}
+  .field-map summary{color:var(--accent-2);}
+  .empty{color:var(--muted);font-size:.88rem;padding:24px;text-align:center;}
+</style>
+</head>
+<body>
+
+<h1>Voucher Income Dashboard</h1>
+<p class="subtitle">Pulls voucher-group data from your Omada Controller's Open API and totals income by date range.</p>
+
+<div class="grid">
+
+  <!-- LEFT: Connection + Filters -->
+  <div>
+    <div class="card">
+      <h2>1. Controller Connection</h2>
+
+      <label for="regionSelect">Access Method</label>
+      <select id="regionSelect">
+        <option value="https://aps1-omada-northbound.tplinkcloud.com">Cloud — Asia Pacific (aps1)</option>
+        <option value="https://use1-omada-northbound.tplinkcloud.com">Cloud — US East (use1)</option>
+        <option value="https://euw1-omada-northbound.tplinkcloud.com">Cloud — Europe West (euw1)</option>
+        <option value="https://192.168.0.5:443">Local network only (192.168.0.5)</option>
+        <option value="custom">Custom address…</option>
+      </select>
+
+      <label for="hostInput">Interface Access Address</label>
+      <input id="hostInput" type="text" value="https://aps1-omada-northbound.tplinkcloud.com" placeholder="https://aps1-omada-northbound.tplinkcloud.com">
+      <p class="hint">Your controller is cloud-bound, so this cloud gateway URL should work from any network — no VPN needed. If Connect fails, try the other regions in the dropdown above (your account lives in exactly one region). "Local network only" is the address from your screenshot — it only works when you're on the same LAN as the controller.</p>
+
+      <label for="omadacIdInput">Omada ID</label>
+      <input id="omadacIdInput" type="text" value="ba1bf9b5d69b74f9ec3aec3dad34a145">
+
+      <label for="clientIdInput">Client ID</label>
+      <input id="clientIdInput" type="text" value="639c06b239c54ff09691dbf03b9ddfb2">
+
+      <label for="clientSecretInput">Client Secret</label>
+      <input id="clientSecretInput" type="password" value="9d3d3a80865e46448d306077ba3eb222">
+
+      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;text-transform:none;font-weight:400;color:var(--text);font-size:.85rem;">
+        <input type="checkbox" id="useProxyToggle" checked style="width:auto;">
+        Use public CORS-proxy workaround
+      </label>
+      <p class="hint" style="color:var(--warn);">
+        ⚠️ When enabled, your Client Secret and access token pass through a third-party proxy service on their way to TP-Link. These are free public services I don't control — treat this as a convenience workaround, not a secure production setup. Uncheck this only if you're hosting the page somewhere CORS isn't an issue.
+      </p>
+
+      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;text-transform:none;font-weight:400;color:var(--text);">
+        <input type="checkbox" id="useProxy" checked style="width:auto;">
+        Route through public CORS proxy (corsproxy.io)
+      </label>
+      <p class="hint">Required because browsers block this page from calling TP-Link's API directly. <strong>This only works if the page is served over http/https</strong> (localhost, GitHub Pages, Replit, Glitch, etc.) — it will NOT work if you just double-click the file (that gives it a "null" origin the proxy blocks). See the note below the Load button for the easiest way to serve it. Your Client Secret and access token pass through this third-party proxy — don't use this for anything beyond a low-stakes internal tool.</p>
+
+      <div class="btn-row">
+        <button class="btn-primary" id="connectBtn">Connect &amp; Load Sites</button>
+      </div>
+
+      <div id="connectStatus" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>How to serve this file (pick one, no coding needed)</h2>
+      <ul class="hint" style="padding-left:18px;margin:0;">
+        <li style="margin-bottom:8px;"><strong>VS Code "Live Server" extension</strong> — open the file's folder in VS Code, install the free "Live Server" extension, right-click the HTML file → "Open with Live Server". Gives you a <code>localhost</code> address.</li>
+        <li style="margin-bottom:8px;"><strong>GitHub Pages</strong> — create a free GitHub account, make a new repository, upload this HTML file, enable "Pages" in repo Settings. You get a <code>yourname.github.io/...</code> link.</li>
+        <li><strong>Replit or Glitch</strong> — create a free account, start a blank HTML project, paste this file's contents in, click Run. Gives you a live link instantly.</li>
+      </ul>
+    </div>
+
+    <div class="card" id="siteCard" style="display:none;">
+      <h2>2. Site &amp; Date Range</h2>
+
+      <label for="siteSelect">Site</label>
+      <select id="siteSelect"></select>
+
+      <div class="row2">
+        <div>
+          <label for="dateFrom">From</label>
+          <input id="dateFrom" type="date">
+        </div>
+        <div>
+          <label for="dateTo">To</label>
+          <input id="dateTo" type="date">
+        </div>
+      </div>
+
+      <label for="incomeBasis">Count income based on</label>
+      <select id="incomeBasis">
+        <option value="created">Vouchers created (issued) in range</option>
+        <option value="used">Vouchers used/activated in range (if data available)</option>
+      </select>
+
+      <div class="btn-row">
+        <button class="btn-success" id="loadBtn">Load Voucher Income</button>
+      </div>
+
+      <div id="loadStatus" class="status"></div>
+    </div>
+
+    <div class="card field-map">
+      <details>
+        <summary>Advanced: field mapping (only needed if totals look wrong)</summary>
+        <p class="hint">Omada's public docs don't fully document voucher-group JSON field names. This tool auto-detects common ones. If your controller uses different keys, override them here — check the "Raw API Response" panel on the right to see actual field names, then adjust below and click Reload.</p>
+        <label for="mapName">Name field</label>
+        <input id="mapName" type="text" value="name">
+        <label for="mapPrice">Unit price field</label>
+        <input id="mapPrice" type="text" value="unitPrice,price">
+        <label for="mapAmount">Quantity (codes issued) field</label>
+        <input id="mapAmount" type="text" value="amount,codeNum">
+        <label for="mapUsed">Used/activated count field</label>
+        <input id="mapUsed" type="text" value="usedNum,used,activedNum">
+        <label for="mapDate">Created time field (epoch ms)</label>
+        <input id="mapDate" type="text" value="createTime,createdTime">
+      </details>
+    </div>
+  </div>
+
+  <!-- RIGHT: Results -->
+  <div>
+    <div class="card">
+      <h2>Summary</h2>
+      <div class="summary-grid">
+        <div class="stat">
+          <div class="label">Total Income</div>
+          <div class="value accent" id="statIncome">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Voucher Groups</div>
+          <div class="value" id="statGroups">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Vouchers (codes)</div>
+          <div class="value" id="statCodes">—</div>
+        </div>
+        <div class="stat">
+          <div class="label">Date Range</div>
+          <div class="value" id="statRange" style="font-size:1rem;">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Voucher Groups</h2>
+      <div class="table-wrap">
+        <table id="resultsTable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Created</th>
+              <th>Unit Price</th>
+              <th>Codes Issued</th>
+              <th>Used</th>
+              <th>Income</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody">
+            <tr><td colspan="6" class="empty">Connect to your controller, pick a site and date range, then click "Load Voucher Income".</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details>
+        <summary>Raw API response (for troubleshooting / field mapping)</summary>
+        <pre id="rawOutput">No data loaded yet.</pre>
+      </details>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- State ----------
+  let accessToken = null;
+  let authHeaderStyle = null; // 'accesstoken' or 'bearer' — auto-detected
+  let currentHost = "";
+  let currentOmadacId = "";
+  let sites = [];
+
+  // ---------- DOM refs ----------
+  const $ = (id) => document.getElementById(id);
+  const hostInput = $("hostInput");
+  const omadacIdInput = $("omadacIdInput");
+  const clientIdInput = $("clientIdInput");
+  const clientSecretInput = $("clientSecretInput");
+  const regionSelect = $("regionSelect");
+  const connectBtn = $("connectBtn");
+  const connectStatus = $("connectStatus");
+
+  const useProxyCheckbox = $("useProxy");
+  const CORS_PROXY_PREFIX = "https://corsproxy.io/?url=";
+
+  function wrapUrl(rawUrl){
+    if(useProxyCheckbox.checked){
+      return CORS_PROXY_PREFIX + encodeURIComponent(rawUrl);
+    }
+    return rawUrl;
+  }
+
+  const siteCard = $("siteCard");
+  const siteSelect = $("siteSelect");
+  const dateFrom = $("dateFrom");
+  const dateTo = $("dateTo");
+  const incomeBasis = $("incomeBasis");
+  const loadBtn = $("loadBtn");
+  const loadStatus = $("loadStatus");
+
+  const statIncome = $("statIncome");
+  const statGroups = $("statGroups");
+  const statCodes = $("statCodes");
+  const statRange = $("statRange");
+  const resultsBody = $("resultsBody");
+  const rawOutput = $("rawOutput");
+
+  // ---------- Helpers ----------
+  function setStatus(el, msg, kind){
+    el.textContent = msg;
+    el.className = "status show " + (kind || "info");
+  }
+
+  function clearStatus(el){
+    el.className = "status";
+    el.textContent = "";
+  }
+
+  function normalizeHost(h){
+    h = h.trim();
+    if(!/^https?:\/\//i.test(h)) h = "https://" + h;
+    return h.replace(/\/+$/,"");
+  }
+
+  function fmtCurrency(n){
+    if(isNaN(n)) return "—";
+    return n.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+
+  function fmtDate(ms){
+    if(!ms || isNaN(ms)) return "—";
+    const d = new Date(Number(ms));
+    if(isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString() + " " + d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  }
+
+  // Pick the first present, numeric-parseable field from a comma list of candidate keys
+  function pickField(obj, candidateCsv){
+    const candidates = candidateCsv.split(",").map(s => s.trim()).filter(Boolean);
+    for(const key of candidates){
+      if(obj && Object.prototype.hasOwnProperty.call(obj, key) && obj[key] !== null && obj[key] !== undefined){
+        return obj[key];
+      }
+    }
+    return undefined;
+  }
+
+  async function apiFetch(path, opts){
+    opts = opts || {};
+    const url = wrapUrl(currentHost + path);
+    const headers = Object.assign({
+      "Content-Type": "application/json"
+    }, opts.headers || {});
+
+    if(accessToken){
+      headers["Authorization"] = authHeaderStyle === "bearer"
+        ? "Bearer " + accessToken
+        : "AccessToken=" + accessToken;
+    }
+
+    let res;
+    try{
+      res = await fetch(url, Object.assign({}, opts, {headers}));
+    } catch(err){
+      const proxyNote = useProxyCheckbox.checked
+        ? "You're using the CORS proxy — this most commonly fails because the page is being opened as a local file (origin 'null'), which the free proxy tier blocks. Serve the page over localhost/GitHub Pages/Replit/Glitch instead of double-clicking it. "
+        : "Try enabling the CORS proxy checkbox above. ";
+      throw new Error(
+        "Network/CORS error calling the API. " + proxyNote +
+        "Other possibilities: the controller/cloud host is unreachable, or the self-signed certificate hasn't been accepted. Raw error: " + err.message
+      );
+    }
+
+    let json;
+    try{
+      json = await res.json();
+    } catch(e){
+      throw new Error("Controller returned a non-JSON response (HTTP " + res.status + "). Check the address and certificate.");
+    }
+
+    if(json.errorCode !== 0){
+      throw new Error("API error " + json.errorCode + ": " + (json.msg || "Unknown error"));
+    }
+    return json.result;
+  }
+
+  // ---------- Step 1: Connect ----------
+  async function connect(){
+    clearStatus(connectStatus);
+    setStatus(connectStatus, "Connecting…", "info");
+    connectBtn.disabled = true;
+
+    currentHost = normalizeHost(hostInput.value);
+    currentOmadacId = omadacIdInput.value.trim();
+    const clientId = clientIdInput.value.trim();
+    const clientSecret = clientSecretInput.value.trim();
+
+    try{
+      const tokenUrl = wrapUrl(currentHost + "/openapi/authorize/token?grant_type=client_credentials");
+      const res = await fetch(tokenUrl, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          omadacId: currentOmadacId,
+          client_id: clientId,
+          client_secret: clientSecret
+        })
+      });
+
+      let json;
+      try{
+        json = await res.json();
+      } catch(e){
+        throw new Error("Non-JSON response from token endpoint (HTTP " + res.status + "). Check the Interface Access Address and that you've accepted the certificate for this host in your browser.");
+      }
+
+      if(json.errorCode !== 0 || !json.result || !json.result.accessToken){
+        throw new Error(
+          "Auth failed — " + json.errorCode + ": " + (json.msg || "Unknown error") +
+          ". If you're using a Cloud region, this often means you picked the wrong region — try the other aps1/use1/euw1 options in the Access Method dropdown."
+        );
+      }
+
+      accessToken = json.result.accessToken;
+      authHeaderStyle = "accesstoken";
+
+      // Try fetching sites — if it fails with an auth-style error, retry with Bearer header format
+      let siteResult;
+      try{
+        siteResult = await apiFetch("/openapi/v1/" + currentOmadacId + "/sites?page=1&pageSize=100", {method:"GET"});
+      } catch(errFirstTry){
+        authHeaderStyle = "bearer";
+        siteResult = await apiFetch("/openapi/v1/" + currentOmadacId + "/sites?page=1&pageSize=100", {method:"GET"});
+      }
+
+      sites = (siteResult && siteResult.data) ? siteResult.data : (Array.isArray(siteResult) ? siteResult : []);
+
+      if(!sites.length){
+        throw new Error("Connected successfully, but no sites were returned. Check the Omada ID and that this application has permission to the relevant sites.");
+      }
+
+      siteSelect.innerHTML = sites.map(s => {
+        const id = s.siteId || s.id || s.key;
+        const name = s.name || s.siteName || id;
+        return '<option value="' + id + '">' + name + '</option>';
+      }).join("");
+
+      siteCard.style.display = "block";
+      setStatus(connectStatus, "Connected. " + sites.length + " site(s) found.", "ok");
+
+      // sensible default date range: last 30 days
+      const today = new Date();
+      const past = new Date();
+      past.setDate(past.getDate() - 30);
+      dateTo.value = today.toISOString().slice(0,10);
+      dateFrom.value = past.toISOString().slice(0,10);
+
+    } catch(err){
+      setStatus(connectStatus, err.message, "err");
+    } finally {
+      connectBtn.disabled = false;
+    }
+  }
+
+  // ---------- Step 2: Load voucher groups for selected site + date range ----------
+  async function loadVoucherIncome(){
+    clearStatus(loadStatus);
+    setStatus(loadStatus, "Loading voucher data…", "info");
+    loadBtn.disabled = true;
+    resultsBody.innerHTML = '<tr><td colspan="6" class="empty">Loading…</td></tr>';
+
+    const siteId = siteSelect.value;
+    const fromMs = dateFrom.value ? new Date(dateFrom.value + "T00:00:00").getTime() : null;
+    const toMs = dateTo.value ? new Date(dateTo.value + "T23:59:59").getTime() : null;
+    const basis = incomeBasis.value;
+
+    const nameKeys = $("mapName").value;
+    const priceKeys = $("mapPrice").value;
+    const amountKeys = $("mapAmount").value;
+    const usedKeys = $("mapUsed").value;
+    const dateKeys = $("mapDate").value;
+
+    try{
+      // Paginate through all voucher groups for the site
+      let page = 1;
+      const pageSize = 100;
+      let allGroups = [];
+      let totalRows = null;
+      let lastRawResult = null;
+
+      while(true){
+        const path = "/openapi/v1/" + currentOmadacId + "/sites/" + siteId + "/hotspot/voucher-groups?page=" + page + "&pageSize=" + pageSize;
+        const result = await apiFetch(path, {method:"GET"});
+        lastRawResult = result;
+
+        const rows = (result && result.data) ? result.data : (Array.isArray(result) ? result : []);
+        allGroups = allGroups.concat(rows);
+
+        if(result && typeof result.totalRows === "number"){
+          totalRows = result.totalRows;
+        }
+
+        if(rows.length < pageSize) break;
+        if(totalRows !== null && allGroups.length >= totalRows) break;
+        page++;
+        if(page > 50) break; // safety cap
+      }
+
+      rawOutput.textContent = JSON.stringify(lastRawResult, null, 2);
+
+      // Filter by date range using detected date field
+      const filtered = allGroups.filter(g => {
+        const created = Number(pickField(g, dateKeys));
+        if(isNaN(created)) return true; // if we can't detect a date, don't silently drop the row
+        if(fromMs !== null && created < fromMs) return false;
+        if(toMs !== null && created > toMs) return false;
+        return true;
+      });
+
+      let totalIncome = 0;
+      let totalCodes = 0;
+
+      const rowsHtml = filtered.map(g => {
+        const name = pickField(g, nameKeys) || "(unnamed)";
+        const created = pickField(g, dateKeys);
+        const price = Number(pickField(g, priceKeys));
+        const amount = Number(pickField(g, amountKeys));
+        const used = Number(pickField(g, usedKeys));
+
+        const qty = basis === "used" && !isNaN(used) ? used : amount;
+        const priceVal = isNaN(price) ? 0 : price;
+        const qtyVal = isNaN(qty) ? 0 : qty;
+        const income = priceVal * qtyVal;
+
+        totalIncome += isNaN(income) ? 0 : income;
+        totalCodes += isNaN(amount) ? 0 : amount;
+
+        return "<tr>" +
+          "<td>" + name + "</td>" +
+          "<td>" + fmtDate(created) + "</td>" +
+          "<td>" + (isNaN(price) ? "—" : fmtCurrency(price)) + "</td>" +
+          "<td>" + (isNaN(amount) ? "—" : amount) + "</td>" +
+          "<td>" + (isNaN(used) ? "—" : used) + "</td>" +
+          "<td>" + fmtCurrency(income) + "</td>" +
+        "</tr>";
+      }).join("");
+
+      resultsBody.innerHTML = rowsHtml || '<tr><td colspan="6" class="empty">No voucher groups found in this date range.</td></tr>';
+
+      statIncome.textContent = fmtCurrency(totalIncome);
+      statGroups.textContent = filtered.length;
+      statCodes.textContent = totalCodes;
+      statRange.textContent = (dateFrom.value || "…") + " → " + (dateTo.value || "…");
+
+      setStatus(loadStatus, "Loaded " + filtered.length + " voucher group(s).", "ok");
+
+    } catch(err){
+      setStatus(loadStatus, err.message, "err");
+      resultsBody.innerHTML = '<tr><td colspan="6" class="empty">Failed to load data — see message above.</td></tr>';
+    } finally {
+      loadBtn.disabled = false;
+    }
+  }
+
+  regionSelect.addEventListener("change", () => {
+    if(regionSelect.value !== "custom"){
+      hostInput.value = regionSelect.value;
+    } else {
+      hostInput.focus();
+    }
+  });
+
+  connectBtn.addEventListener("click", connect);
+  loadBtn.addEventListener("click", loadVoucherIncome);
+
+})();
+</script>
+
+</body>
+</html>
